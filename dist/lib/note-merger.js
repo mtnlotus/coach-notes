@@ -4,7 +4,7 @@
  */
 const GOAL_FIELDS = [
     "text", "importance", "confidence", "importance_note",
-    "confidence_note", "lifecycle_status", "start_date", "end_date",
+    "confidence_note", "gas_score", "gas_patient_score", "lifecycle_status", "start_date", "end_date",
 ];
 /**
  * Convert a single RawNote to a PhpData object without merging.
@@ -23,6 +23,8 @@ export function rawNoteToPhpData(note) {
             confidence: g.confidence,
             importance_note: g.importance_note,
             confidence_note: g.confidence_note,
+            gas_score: g.gas_score,
+            gas_patient_score: g.gas_patient_score,
             lifecycle_status: g.lifecycle_status ?? "active",
             start_date: g.start_date,
         });
@@ -156,6 +158,8 @@ export function mergeNotes(parsed) {
             confidence: g.confidence,
             importance_note: g.importance_note,
             confidence_note: g.confidence_note,
+            gas_score: g.gas_score,
+            gas_patient_score: g.gas_patient_score,
             lifecycle_status: g.lifecycle_status ?? "active",
             start_date: g.start_date,
         });

@@ -18,4 +18,8 @@
 1. Accept two alternative inputs with clinical notes provided as .docx files or .txt plain text format. The plain text notes contain the same content and formatting as the docx.
 2. Accept input from a FHIR Bundle, without having any docx or txt note files, and use it to render a PDF summary. Use the FHIR bundle you already generate containing the personal health plan data as input for requirements. If needed, recommend additions to resource templates in the FHIR Bundle.
 3. Sorry, I did not provide enough direction for that last update. Do NOT add additional resources into the FHIR Bundle. Keep the bundle contents as they were before this update and create the PDF using whatever is present. Yes, some of the content from the clinical note will be missing.
-
+4. Parse Goal Attainment Scaling (GAS) from the long-term goal section of the plain-text notes ("Current goal attainment: +1 (Better than expected)") and map it to the PCO FHIR Goal Attainment Scaling (GAS) score observation (`pco-gas-score-observation`).
+5. Include both practitioner follow-up and patient follow-up GAS observations. The GAS value in coaching notes is always coach/practitioner rated. A patient-rated GAS observation may be present in FHIR data; if found, parse it and display it in the PDF.
+6. Make the FHIR parser work with data from other systems; test FHIR parsing and the generated PDF with `clinical-notes/fhir/MyLotusData_JohnDoe.json` (de-identified), which includes patient-rated GAS scores.
+7. Show lifecycle status badges for long-term goals too.
+8. Fix the PDF footer page number (always showed "Page 1"). For lifecycle status 'cancelled', label the badge "Cancelled" instead of "Not Met".

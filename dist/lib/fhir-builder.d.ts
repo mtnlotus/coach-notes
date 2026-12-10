@@ -2,7 +2,7 @@
  * FHIR R4 bundle builder. Assembles a PCO IG collection Bundle from PhpData.
  * Mirrors generate_fhir.py resource builders.
  */
-import type { PhpData } from "../models.js";
+import { type PhpData } from "../models.js";
 interface IReference {
     reference: string;
 }
@@ -38,11 +38,13 @@ interface IObservation {
     resourceType: "Observation";
     meta?: IMeta;
     status: string;
+    category?: ICodeableConcept[];
     code: ICodeableConcept;
     subject: IReference;
     focus?: IReference[];
     effectiveDateTime?: string;
     valueString?: string;
+    valueCodeableConcept?: ICodeableConcept;
     component?: IObservation_Component[];
     note?: IAnnotation[];
 }

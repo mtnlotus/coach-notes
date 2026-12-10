@@ -3,7 +3,7 @@
  * Mirrors generate_fhir.py resource builders.
  */
 
-import type { PhpData, Goal } from "../models.js";
+import { GAS_FOLLOWUP_CODES, GAS_LEVELS, type PhpData, type Goal } from "../models.js";
 // Minimal FHIR R4 shape types for bundle construction.
 // We define these locally to avoid fighting @smile-cdr/fhirts class-vs-interface
 // complexity; the output is plain JSON that validates against the FHIR spec.
@@ -35,11 +35,13 @@ interface IObservation {
   resourceType: "Observation";
   meta?: IMeta;
   status: string;
+  category?: ICodeableConcept[];
   code: ICodeableConcept;
   subject: IReference;
   focus?: IReference[];
   effectiveDateTime?: string;
   valueString?: string;
+  valueCodeableConcept?: ICodeableConcept;
   component?: IObservation_Component[];
   note?: IAnnotation[];
 }
@@ -80,6 +82,14 @@ const WBS_PANEL_CODE = "well-being-signs";
 const PCO_READINESS_SYSTEM = "http://hl7.org/fhir/us/pco/CodeSystem/readiness-assessment-concepts-temporary";
 const PCO_GAS_GOAL_PROFILE = "http://hl7.org/fhir/us/pco/StructureDefinition/pco-gas-goal-profile";
 const PCO_READINESS_PROFILE = "http://hl7.org/fhir/us/pco/StructureDefinition/pco-readiness-assessment";
+const PCO_GAS_SCORE_PROFILE = "http://hl7.org/fhir/us/pco/StructureDefinition/pco-gas-score-observation";
+const LOINC_SYSTEM = "http://loinc.org";
+const OBSERVATION_CATEGORY_SYSTEM = "http://terminology.hl7.org/CodeSystem/observation-category";
+// Every Observation in the bundle carries the survey category (assessment/questionnaire-derived).
+const SURVEY_CATEGORY: ICodeableConcept = {
+  coding: [{ system: OBSERVATION_CATEGORY_SYSTEM, code: "survey", display: "Survey" }],
+};
+const US_CORE_CATEGORY_SYSTEM = "http://hl7.org/fhir/us/core/CodeSystem/us-core-category";
 const GOAL_TYPE_SYSTEM = "http://mtnlotus.com/fhir/whole-health-cards/CodeSystem/goal-type";
 
 // ---------------------------------------------------------------------------
@@ -129,6 +139,7 @@ function buildWhatMattersObs(
   const resource: IObservation = {
     resourceType: "Observation",
     status: "final",
+    category: [SURVEY_CATEGORY],
     code: { coding: [{ system: SNOMED_SYSTEM, code: WHAT_MATTERS_CODE }] },
     subject: ref(patientIdx),
   };
@@ -162,6 +173,7 @@ function buildWbsObs(
   const resource: IObservation = {
     resourceType: "Observation",
     status: "final",
+    category: [SURVEY_CATEGORY],
     code: { coding: [{ system: WBS_SYSTEM, code: WBS_PANEL_CODE }] },
     subject: ref(patientIdx),
   };
@@ -210,6 +222,7 @@ function buildReadinessObs(
     resourceType: "Observation",
     meta: { profile: [PCO_READINESS_PROFILE] },
     status: "final",
+    category: [SURVEY_CATEGORY],
     code: { coding: [{ code: "readiness-assessment", display: "Readiness assessment", system: PCO_READINESS_SYSTEM }] },
     subject: ref(patientIdx),
     focus: [ref(goalIdx)],
@@ -221,6 +234,64 @@ function buildReadinessObs(
   if (goal.confidence_note) annotations.push({ text: goal.confidence_note });
   if (annotations.length) resource.note = annotations;
   return resource;
+}
+
+type GasRater = keyof typeof GAS_FOLLOWUP_CODES;
+
+/**
+ * PCO `pco-gas-score-observation` — a rating of current goal attainment (+2..-2),
+ * focused on the GAS Goal. `practitioner` uses Goal.gas_score (the coach's rating from the
+ * note); `patient` uses Goal.gas_patient_score (Veteran's rating, present only when it came
+ * from FHIR data). Returns null when that rating is absent.
+ */
+function buildGasScoreObs(
+  goal: Goal,
+  rater: GasRater,
+  patientIdx: number,
+  goalIdx: number,
+  obsDate: string | undefined,
+): IObservation | null {
+  const score = rater === "practitioner" ? goal.gas_score : goal.gas_patient_score;
+  if (score === undefined) return null;
+  const level = GAS_LEVELS[score];
+  if (!level) return null;
+  const loinc = GAS_FOLLOWUP_CODES[rater];
+
+  const resource: IObservation = {
+    resourceType: "Observation",
+    meta: { profile: [PCO_GAS_SCORE_PROFILE] },
+    status: "final",
+    category: [
+      SURVEY_CATEGORY,
+      { coding: [{ system: US_CORE_CATEGORY_SYSTEM, code: "functional-status", display: "Functional Status" }] },
+    ],
+    code: {
+      coding: [{
+        system: LOINC_SYSTEM,
+        code: loinc.code,
+        display: loinc.display,
+      }],
+    },
+    subject: ref(patientIdx),
+    focus: [ref(goalIdx)],
+  };
+  if (obsDate) resource.effectiveDateTime = toDatetime(obsDate);
+  resource.valueCodeableConcept = {
+    coding: [{ system: LOINC_SYSTEM, code: level.code, display: level.display }],
+  };
+  return resource;
+}
+
+/** All GAS score observations (coach, then Veteran) for a goal in one session. */
+function buildGasScoreObservations(
+  goal: Goal,
+  patientIdx: number,
+  goalIdx: number,
+  obsDate: string | undefined,
+): IObservation[] {
+  return (["practitioner", "patient"] as const)
+    .map((rater) => buildGasScoreObs(goal, rater, patientIdx, goalIdx, obsDate))
+    .filter((o): o is IObservation => o !== null);
 }
 
 // ---------------------------------------------------------------------------
@@ -252,6 +323,7 @@ export function buildBundle(php: PhpData, sessionDate?: string): IBundle {
     const goalIdx = add(buildGoal(goal, patientIdx, sessionDate));
     const readiness = buildReadinessObs(goal, patientIdx, goalIdx, sessionDate);
     if (readiness) add(readiness);
+    for (const gas of buildGasScoreObservations(goal, patientIdx, goalIdx, sessionDate)) add(gas);
   }
 
   return { resourceType: "Bundle", type: "collection", entry: entries };
@@ -289,7 +361,7 @@ export function buildBundleFromNotes(notes: PhpData[], sessionDate?: string): IB
     const wbsResource = buildWbsObs(note, patientIdx, noteDate);
     if (wbsResource) add(wbsResource);
 
-    // Goals — Goal resource and readiness only on first occurrence;
+    // Goals — Goal resource only on first occurrence; readiness and GAS score per session;
     // action steps are added for every note that carries them so that
     // updated short-term goals for an existing long-term goal appear in history.
     for (const goal of note.goals) {
@@ -302,10 +374,13 @@ export function buildBundleFromNotes(notes: PhpData[], sessionDate?: string): IB
         seenGoalKeys.set(goalKey, goalIdx);
         const readiness = buildReadinessObs(goal, patientIdx, goalIdx, noteDate);
         if (readiness) add(readiness);
+        for (const gas of buildGasScoreObservations(goal, patientIdx, goalIdx, noteDate)) add(gas);
       } else {
         // Existing goal: emit updated readiness referencing the original Goal resource
         const readiness = buildReadinessObs(goal, patientIdx, existingGoalIdx, noteDate);
         if (readiness) add(readiness);
+        // GAS scores — one per rater per session, focused on the original Goal
+        for (const gas of buildGasScoreObservations(goal, patientIdx, existingGoalIdx, noteDate)) add(gas);
       }
     }
   }

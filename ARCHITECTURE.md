@@ -62,7 +62,7 @@ verified against real formatting before being trusted on new data.
 A patient may have several session notes. `mergeNotes()` (`src/lib/note-merger.ts`) sorts notes
 by session date (then session number) and applies:
 
-- **Scalar fields** (WBS scores, importance/confidence rulers, discharge plan) — the latest
+- **Scalar fields** (WBS scores, importance/confidence rulers, GAS score, discharge plan) — the latest
   session's value replaces all earlier ones.
 - **Long-term goals** — deduplicated by goal text. A goal stated in the initial visit and
   repeated verbatim in a later visit is one `Goal`, not two.
@@ -86,7 +86,11 @@ one resource per session rather than only the merged view.
 | Well-Being Signs (Q1–3) | `Observation` | temporary Mountain Lotus CodeSystem (see below) — one per session |
 | Long-term goal | `Goal` | `pco-gas-goal-profile` — deduplicated by text |
 | Importance/confidence rulers | `Observation` | `pco-readiness-assessment` — one per session with scores, referencing the Goal |
+| Goal Attainment Scaling (GAS) | `Observation` | `pco-gas-score-observation` — answer from LL6900-6 (+2…−2), `focus` → Goal. Coach rating from the note → `107333-7`; Veteran rating (FHIR input only) → `107334-5` |
 | Action step(s) | `ServiceRequest` | base R4, linked via `pertainsToGoal` — one per session |
+
+Every `Observation` includes the `survey` category (`http://terminology.hl7.org/CodeSystem/observation-category`);
+the GAS score also carries US Core `functional-status`.
 
 A resource is only emitted when the source note actually contains that section — the builder
 does not synthesize empty/placeholder resources for missing data.

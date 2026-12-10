@@ -100,8 +100,8 @@ in `src/models.ts`. Also writes `php-notes.json` — per-note array sorted by
 session date, used by `/generate-fhir` to preserve full session history.
 
 **Merge strategy:** Notes are sorted by session date (then session number).
-Most-recent-wins for all scalar fields (WBS scores, goal ruler values, discharge
-plan). Long-term goals are deduplicated by text; action steps are matched by
+Most-recent-wins for all scalar fields (WBS scores, goal ruler values, GAS score,
+discharge plan). Long-term goals are deduplicated by text; action steps are matched by
 position and updated with the latest status.
 
 **Key fields extracted:**
@@ -116,6 +116,7 @@ position and updated with the latest status.
 | What Matters Most | MAP narrative (middle/final visits) |
 | Long-term goal | After `Collaboratively identified new long-term...` |
 | Importance / Confidence | After `Utilized Importance Ruler:` / `Confidence Ruler:` |
+| Goal Attainment Scaling (long-term goal) | `Current goal attainment: <-2..+2>` after `Utilized Goal Attainment Scaling (GAS):` (misspellings of "Attainment" tolerated) |
 | Action steps | `Goal N:` blocks in the short-term goals section |
 | Goal status | After `Veteran reports goal was:` |
 | Discharge plan | `PLAN` section, `Other:` subsection |
@@ -141,7 +142,10 @@ Bundle following the
 | `Observation` | base R4 | WBS panel — Q1/Q2/Q3 components — one per session |
 | `Goal` | `pco-gas-goal-profile` | Long-term SMART goal — deduplicated by text |
 | `Observation` | `pco-readiness-assessment` | Importance + confidence rulers — one per session that has scores, all referencing the same Goal |
+| `Observation` | `pco-gas-score-observation` | GAS score — `valueCodeableConcept` from LOINC answer list LL6900-6, `focus` → the Goal. LOINC `107333-7` (practitioner follow-up) for the coach rating parsed from the note; LOINC `107334-5` (patient follow-up) for a Veteran rating, emitted only when one was read from FHIR input — notes never supply it |
 | `ServiceRequest` | base R4 | Action step(s), linked via `pertainsToGoal` — one per session |
+
+Every `Observation` carries `category` = `observation-category#survey`.
 
 > **Note:** WBS LOINC codes are not yet assigned. The bundle uses a temporary
 > Mountain Lotus CodeSystem (`http://mtnlotus.com/fhir/whole-health-cards/CodeSystem/well-being-signs`).
@@ -165,7 +169,7 @@ in VA Whole Health visual style.
 | Header | VA Whole Health wordmark · patient name · date |
 | Mission, Aspiration, Purpose (MAP) | Purpose quote (highlighted) · Mission · Aspiration · What Matters Most narrative |
 | My Well-Being Signs | Score bars for Q1/Q2/Q3 · overall average |
-| My Goals | Goal text box · Importance/Confidence bars + rationale notes · Action Steps with status badges |
+| My Goals | Goal text box with lifecycle status badge (long-term and short-term; shown when not active) · Importance/Confidence bars + rationale notes · GAS coach / Veteran ratings · Action Steps |
 | My Strengths & Values | Strengths · Values · Vision |
 | Next Steps | Discharge / follow-up plan |
 | Footer | Branding + page number |
@@ -182,6 +186,15 @@ directly, without requiring the intermediate `php-data.json`.
 
 **Output:** `personal-health-plan.pdf`
 
+**Bundles from other systems** are accepted as well (tested with `clinical-notes/fhir/MyLotusData_JohnDoe.json`):
+any `Bundle.type`; entries without `fullUrl` (resolved by `Type/id` or absolute-URL references);
+importance/confidence as separate `Observation`s (`valueQuantity` or `valueInteger`); GAS answers
+matched by LOINC answer code, else by display/text (e.g. `gas-less-than-expected`); the Mountain
+Lotus "Why Statement" (`visionForHealth` panel → `hasMember` text) as the MAP. When several
+Observations carry the same measure, the latest `effectiveDateTime` wins. GAS observations other
+than the follow-up codes `107333-7` / `107334-5` (e.g. baselines) are ignored. Not yet mapped:
+action-step `ServiceRequest`s and PCO What Matters (Circle of Health) assessments.
+
 **Fields available from the bundle:**
 
 | PDF Section | Available |
@@ -192,6 +205,7 @@ directly, without requiring the intermediate `php-data.json`.
 | My Goals (text, lifecycle status) | Yes |
 | Importance / Confidence rulers | Yes — most recent session values |
 | Readiness rationale notes | Yes |
+| Goal attainment (GAS) | Yes — most recent coach rating (`107333-7`) and Veteran rating (`107334-5`), matched by LOINC code |
 | Action Steps with status | Yes — all sessions |
 | My Strengths & Values | No — not encoded in the bundle |
 | Next Steps / Discharge plan | No — not encoded in the bundle |

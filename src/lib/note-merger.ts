@@ -8,7 +8,7 @@ import type { RawNote } from "./note-parser.js";
 
 const GOAL_FIELDS = [
   "text", "importance", "confidence", "importance_note",
-  "confidence_note", "lifecycle_status", "start_date", "end_date",
+  "confidence_note", "gas_score", "gas_patient_score", "lifecycle_status", "start_date", "end_date",
 ] as const;
 
 /**
@@ -29,6 +29,8 @@ export function rawNoteToPhpData(note: RawNote): PhpData {
       confidence: g.confidence,
       importance_note: g.importance_note,
       confidence_note: g.confidence_note,
+      gas_score: g.gas_score,
+      gas_patient_score: g.gas_patient_score,
       lifecycle_status: (g.lifecycle_status as string | undefined) ?? "active",
       start_date: g.start_date,
     });
@@ -159,6 +161,8 @@ export function mergeNotes(parsed: RawNote[]): PhpData {
       confidence: g.confidence,
       importance_note: g.importance_note,
       confidence_note: g.confidence_note,
+      gas_score: g.gas_score,
+      gas_patient_score: g.gas_patient_score,
       lifecycle_status: g.lifecycle_status ?? "active",
       start_date: g.start_date,
     });

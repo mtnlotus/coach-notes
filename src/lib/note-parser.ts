@@ -49,6 +49,12 @@ function parseNoteDate(raw: string): string | null {
   return null;
 }
 
+// "Utilized Goal Attainment Scaling (GAS):" — tolerant of misspellings of "Attainment"
+// (the note template currently reads "Attainmebnt").
+const GAS_HEADER_RE = /Utilized Goal Attain\w* Scaling|Utilized .*\(GAS\)/i;
+// "Current goal attainment: +1 (Better than expected)" — sign may be ASCII or Unicode minus.
+const GAS_VALUE_RE = /Current goal attainment:\s*([+\-\u2212\u2013]?)\s*([0-2])\b/i;
+
 interface RawNote {
   source: string;
   session_number: number | null;
@@ -92,6 +98,21 @@ export class NoteParser {
     for (let i = start + 1; i < Math.min(start + window, this.n); i++) {
       const text = this.paras[i];
       if (/^\d+$/.test(text)) return parseInt(text, 10);
+    }
+    return null;
+  }
+
+  /**
+   * Find the "Current goal attainment: N" value following a GAS header.
+   * Returns an integer in -2..+2, or null if absent/unparseable.
+   */
+  private findGasScore(start: number, end: number): number | null {
+    for (let i = start + 1; i < Math.min(start + 10, end); i++) {
+      const m = this.paras[i].match(GAS_VALUE_RE);
+      if (m) {
+        const n = parseInt(m[2], 10);
+        return m[1] && m[1] !== "+" ? -n : n;
+      }
     }
     return null;
   }
@@ -176,7 +197,7 @@ export class NoteParser {
         if (j > 0) {
           const textParts: string[] = [];
           let k = j;
-          while (k < sectionEnd && this.paras[k] && !/Utilized (Importance|Confidence) Ruler/.test(this.paras[k])) {
+          while (k < sectionEnd && this.paras[k] && !/Utilized (Importance|Confidence) Ruler/.test(this.paras[k]) && !GAS_HEADER_RE.test(this.paras[k])) {
             textParts.push(this.paras[k]);
             k++;
           }
@@ -199,11 +220,14 @@ export class NoteParser {
         // Collect rationale note after "…confident…because:" label (include label line)
         for (let j = i + 1; j < Math.min(i + 15, sectionEnd); j++) {
           if (/confident.*because|because.*confident/i.test(this.paras[j])) {
-            const body = this.collectUntil(j + 1, /Utilized (Importance|Confidence) Ruler:|Collaboratively identified/i, 10);
+            const body = this.collectUntil(j + 1, /Utilized (Importance|Confidence) Ruler:|Collaboratively identified|Utilized Goal Attain/i, 10);
             current.confidence_note = body ? `${this.paras[j]} ${body}` : this.paras[j];
             break;
           }
         }
+      } else if (GAS_HEADER_RE.test(p)) {
+        const val = this.findGasScore(i, sectionEnd);
+        if (val !== null) current.gas_score = val;
       }
 
       i++;

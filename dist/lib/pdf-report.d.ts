@@ -5,10 +5,11 @@
  * Units: pdfkit uses points (pt). All dimensions from the Python source (mm)
  * are converted via mm(n) = n * 2.835.
  */
-import type { PhpData } from "../models.js";
+import { type PhpData } from "../models.js";
 export declare class PHPReport {
     private doc;
     private useArial;
+    private pageNumber;
     constructor();
     build(php: PhpData, reportDate: string, outputPath: string): void;
     private _font;
@@ -26,7 +27,8 @@ export declare class PHPReport {
     private _scoreBar;
     private _twoScoreBars;
     private _statusBadge;
-    private _actionStep;
+    /** Draw the lifecycle status badge right-aligned at y; returns its height. Does not move the cursor. */
+    private _statusBadgeAt;
     private _tagRow;
     private _renderFooter;
     private _renderPageHeader;

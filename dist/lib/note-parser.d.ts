@@ -26,6 +26,11 @@ export declare class NoteParser {
     constructor(paras: string[], source?: string);
     private nextNonempty;
     private findIntInWindow;
+    /**
+     * Find the "Current goal attainment: N" value following a GAS header.
+     * Returns an integer in -2..+2, or null if absent/unparseable.
+     */
+    private findGasScore;
     private collectUntil;
     private parseWbs;
     private parseMap;

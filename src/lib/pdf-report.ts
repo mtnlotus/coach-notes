@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import PDFDocument from "pdfkit";
-import type { PhpData, Goal } from "../models.js";
+import { formatGasScore, type PhpData, type Goal } from "../models.js";
 
 // ---------------------------------------------------------------------------
 // Unit conversion
@@ -75,6 +75,9 @@ const DOC_B_MARGIN  = mm(3);   // pdfkit internal margin — only fires well bel
 export class PHPReport {
   private doc: InstanceType<typeof PDFDocument>;
   private useArial: boolean;
+  // pdfkit flushes pages as they complete (no bufferPages), so bufferedPageRange() can't
+  // number them — count pages ourselves as they are added.
+  private pageNumber = 0;
 
   constructor() {
     this.useArial = fontsAvailable();
@@ -94,6 +97,7 @@ export class PHPReport {
     // Footer on every new page; reset doc.y afterward so pdfkit resumes
     // content from the top of the new page, not from the footer position.
     this.doc.on("pageAdded", () => {
+      this.pageNumber++;
       this._renderFooter();
       this.doc.y = T_MARGIN;
     });
@@ -272,18 +276,18 @@ export class PHPReport {
   private _statusBadge(lifecycleStatus: string | undefined): [RGB, string] {
     const s = (lifecycleStatus ?? "active").toLowerCase();
     if (s === "completed") return [VA_GREEN, "COMPLETED"];
-    if (s === "cancelled") return [VA_RED, "NOT MET"];
+    if (s === "cancelled") return [VA_RED, "CANCELLED"];
     return [VA_GOLD, "IN PROGRESS"];
   }
 
-  private _actionStep(goal: Goal, indent = INDENT): void {
+  /** Draw the lifecycle status badge right-aligned at y; returns its height. Does not move the cursor. */
+  private _statusBadgeAt(goal: Goal, y: number): number {
     const [badgeColor, badgeLabel] = this._statusBadge(goal.lifecycle_status);
     const badgeW = mm(22);
     const badgeH = mm(5.5);
-    const y = this.getY();
 
     const badgeX = PAGE_W - R_MARGIN - badgeW;
-    const badgeY = y + (badgeH - badgeH) / 2;
+    const badgeY = y;
     this._fillStroke(badgeColor);
     this.doc.rect(badgeX, badgeY, badgeW, badgeH).fill();
 
@@ -294,7 +298,7 @@ export class PHPReport {
       align: "center",
     });
 
-    this.setY(y + badgeH + mm(1));
+    return badgeH;
   }
 
   private _tagRow(label: string, items: string[], indent = INDENT): void {
@@ -328,7 +332,7 @@ export class PHPReport {
         width: CONTENT_W / 2,
         lineBreak: false,
       })
-      .text(`Page ${this.doc.bufferedPageRange().count}`, L_MARGIN + CONTENT_W / 2, textY, {
+      .text(`Page ${this.pageNumber}`, L_MARGIN + CONTENT_W / 2, textY, {
         width: CONTENT_W / 2,
         lineBreak: false,
         align: "right",
@@ -428,21 +432,23 @@ export class PHPReport {
   private _renderGoalDetail(goal: Goal, goalNumber?: number): void {
     this.ln(mm(1));
 
-    if (goalNumber !== undefined) {
-      this._fill(VA_NAVY)._font("bold", 9.5);
-      this.doc.fillColor(VA_NAVY).text(`Goal ${goalNumber}`, L_MARGIN + INDENT, this.getY(), { lineBreak: false });
-      this.ln(SMALL_LINE_H + mm(0.5));
-    }
-
-    // Measure goal box height and decide whether to page-break before drawing.
+    // Measure goal box height and decide whether to page-break before drawing,
+    // so the "Goal N" heading always stays on the same page as its goal box.
     this._font("italic", 10);
     const textW = CONTENT_W - INDENT * 2 - mm(4);
     const textH = this.doc.heightOfString(goal.text, { width: textW });
     const boxH = textH + mm(4);
-    // Minimum space: box + score bars + a bit of note room
-    const minNeeded = boxH + LINE_H * 2 + mm(10);
+    const headingH = goalNumber !== undefined ? SMALL_LINE_H + mm(0.5) : 0;
+    // Minimum space: heading + box + score bars + a bit of note room
+    const minNeeded = headingH + boxH + LINE_H * 2 + mm(10);
     if (this.remaining() < minNeeded) {
       this.doc.addPage();
+    }
+
+    if (goalNumber !== undefined) {
+      this._fill(VA_NAVY)._font("bold", 9.5);
+      this.doc.fillColor(VA_NAVY).text(`Goal ${goalNumber}`, L_MARGIN + INDENT, this.getY(), { lineBreak: false });
+      this.ln(headingH);
     }
 
     const y = this.getY();
@@ -457,11 +463,19 @@ export class PHPReport {
     });
     this.setY(y + boxH + mm(1));
 
+    // Row under the goal box: starting date (left) and lifecycle status badge (right).
+    // The badge appears for long-term and short-term goals alike, when the goal is not active.
+    const rowY = this.getY();
+    let rowH = 0;
+    if (goal.lifecycle_status !== "active") {
+      rowH = this._statusBadgeAt(goal, rowY) + mm(1);
+    }
     if (goal.start_date) {
       this._fill(MID_GRAY)._font("regular", 8.5);
-      this.doc.fillColor(MID_GRAY).text(`Starting Date: ${goal.start_date}`, L_MARGIN + INDENT + mm(2), this.getY(), { lineBreak: false });
-      this.ln(SMALL_LINE_H + mm(0.5));
+      this.doc.fillColor(MID_GRAY).text(`Starting Date: ${goal.start_date}`, L_MARGIN + INDENT + mm(2), rowY, { lineBreak: false });
+      rowH = Math.max(rowH, SMALL_LINE_H + mm(0.5));
     }
+    this.setY(rowY + rowH);
 
     this._twoScoreBars("Importance", goal.importance, "Confidence", goal.confidence);
 
@@ -474,9 +488,18 @@ export class PHPReport {
     }
     if (goal.importance_note || goal.confidence_note) this.ln(mm(1));
 
-    // Status badge for short-term goals that are not simply "active"
-    if (goal.goal_type === "short-term" && goal.lifecycle_status !== "active") {
-      this._actionStep(goal, INDENT);
+    // GAS is a separate measure of the goal — aligned with the Importance/Confidence labels,
+    // not with the readiness rationale notes beneath them.
+    if (goal.gas_score !== undefined || goal.gas_patient_score !== undefined) {
+      this.ln(mm(1));
+      this._body("Goal Attainment Scaling (GAS)", "bold", 9, INDENT, VA_NAVY, mm(0.5));
+      if (goal.gas_score !== undefined) {
+        this._body(`Coach rating: ${formatGasScore(goal.gas_score)}`, "regular", 8.5, INDENT, DARK_TEXT, mm(0.5));
+      }
+      if (goal.gas_patient_score !== undefined) {
+        this._body(`Veteran rating: ${formatGasScore(goal.gas_patient_score)}`, "regular", 8.5, INDENT, DARK_TEXT, mm(0.5));
+      }
+      this.ln(mm(2));
     }
   }
 

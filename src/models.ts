@@ -29,6 +29,8 @@ export const GoalSchema = z.object({
   confidence: z.number().int().optional(), // most recent readiness ruler value
   importance_note: z.string().optional(),  // readiness ruler importance rationale
   confidence_note: z.string().optional(),  // readiness ruler confidence rationale
+  gas_score: z.number().int().min(-2).max(2).optional(),         // GAS level (-2..+2) rated by coach/practitioner, most recent
+  gas_patient_score: z.number().int().min(-2).max(2).optional(), // GAS level (-2..+2) rated by the Veteran, most recent (FHIR input only)
   lifecycle_status: z.string().default("active"), // "active" | "completed" | "cancelled"
   start_date: z.string().optional(),       // YYYY-MM-DD
   end_date: z.string().optional(),         // YYYY-MM-DD
@@ -47,6 +49,34 @@ export const PhpDataSchema = z.object({
   is_final_session: z.boolean().default(false),
   discharge_plan: z.string().optional(),
 });
+
+/**
+ * Goal Attainment Scaling (GAS) levels → LOINC answer list LL6900-6, as bound by the
+ * PCO IG `pco-gas-score-observation` profile (valueCodeableConcept, required binding).
+ */
+export const GAS_LEVELS: Record<number, { code: string; display: string }> = {
+  2: { code: "LA34479-8", display: "Much better than expected" },
+  1: { code: "LA34480-6", display: "Better than expected" },
+  0: { code: "LA34481-4", display: "Expected outcome" },
+  [-1]: { code: "LA34483-0", display: "Less than expected" },
+  [-2]: { code: "LA34484-8", display: "Much less than expected" },
+};
+
+/**
+ * LOINC codes for GAS follow-up score observations (PCO ValueSet goal-attainment-scaling-score).
+ * Coaching notes always carry the coach's rating; a Veteran rating only arrives via FHIR data.
+ */
+export const GAS_FOLLOWUP_CODES = {
+  practitioner: { code: "107333-7", display: "Practitioner follow-up goal attainment scaling score" },
+  patient: { code: "107334-5", display: "Patient follow-up goal attainment scaling score" },
+} as const;
+
+/** Format a GAS level for display, e.g. "+1 (Better than expected)". */
+export function formatGasScore(score: number): string {
+  const sign = score > 0 ? "+" : "";
+  const display = GAS_LEVELS[score]?.display;
+  return display ? `${sign}${score} (${display})` : `${sign}${score}`;
+}
 
 // Inferred TypeScript types
 export type Patient = z.infer<typeof PatientSchema>;

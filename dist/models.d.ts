@@ -43,6 +43,8 @@ export declare const GoalSchema: z.ZodObject<{
     confidence: z.ZodOptional<z.ZodNumber>;
     importance_note: z.ZodOptional<z.ZodString>;
     confidence_note: z.ZodOptional<z.ZodString>;
+    gas_score: z.ZodOptional<z.ZodNumber>;
+    gas_patient_score: z.ZodOptional<z.ZodNumber>;
     lifecycle_status: z.ZodDefault<z.ZodString>;
     start_date: z.ZodOptional<z.ZodString>;
     end_date: z.ZodOptional<z.ZodString>;
@@ -54,6 +56,8 @@ export declare const GoalSchema: z.ZodObject<{
     confidence?: number | undefined;
     importance_note?: string | undefined;
     confidence_note?: string | undefined;
+    gas_score?: number | undefined;
+    gas_patient_score?: number | undefined;
     start_date?: string | undefined;
     end_date?: string | undefined;
 }, {
@@ -63,6 +67,8 @@ export declare const GoalSchema: z.ZodObject<{
     confidence?: number | undefined;
     importance_note?: string | undefined;
     confidence_note?: string | undefined;
+    gas_score?: number | undefined;
+    gas_patient_score?: number | undefined;
     lifecycle_status?: string | undefined;
     start_date?: string | undefined;
     end_date?: string | undefined;
@@ -113,6 +119,8 @@ export declare const PhpDataSchema: z.ZodObject<{
         confidence: z.ZodOptional<z.ZodNumber>;
         importance_note: z.ZodOptional<z.ZodString>;
         confidence_note: z.ZodOptional<z.ZodString>;
+        gas_score: z.ZodOptional<z.ZodNumber>;
+        gas_patient_score: z.ZodOptional<z.ZodNumber>;
         lifecycle_status: z.ZodDefault<z.ZodString>;
         start_date: z.ZodOptional<z.ZodString>;
         end_date: z.ZodOptional<z.ZodString>;
@@ -124,6 +132,8 @@ export declare const PhpDataSchema: z.ZodObject<{
         confidence?: number | undefined;
         importance_note?: string | undefined;
         confidence_note?: string | undefined;
+        gas_score?: number | undefined;
+        gas_patient_score?: number | undefined;
         start_date?: string | undefined;
         end_date?: string | undefined;
     }, {
@@ -133,6 +143,8 @@ export declare const PhpDataSchema: z.ZodObject<{
         confidence?: number | undefined;
         importance_note?: string | undefined;
         confidence_note?: string | undefined;
+        gas_score?: number | undefined;
+        gas_patient_score?: number | undefined;
         lifecycle_status?: string | undefined;
         start_date?: string | undefined;
         end_date?: string | undefined;
@@ -150,6 +162,8 @@ export declare const PhpDataSchema: z.ZodObject<{
         confidence?: number | undefined;
         importance_note?: string | undefined;
         confidence_note?: string | undefined;
+        gas_score?: number | undefined;
+        gas_patient_score?: number | undefined;
         start_date?: string | undefined;
         end_date?: string | undefined;
     }[];
@@ -197,6 +211,8 @@ export declare const PhpDataSchema: z.ZodObject<{
         confidence?: number | undefined;
         importance_note?: string | undefined;
         confidence_note?: string | undefined;
+        gas_score?: number | undefined;
+        gas_patient_score?: number | undefined;
         lifecycle_status?: string | undefined;
         start_date?: string | undefined;
         end_date?: string | undefined;
@@ -204,6 +220,30 @@ export declare const PhpDataSchema: z.ZodObject<{
     is_final_session?: boolean | undefined;
     discharge_plan?: string | undefined;
 }>;
+/**
+ * Goal Attainment Scaling (GAS) levels → LOINC answer list LL6900-6, as bound by the
+ * PCO IG `pco-gas-score-observation` profile (valueCodeableConcept, required binding).
+ */
+export declare const GAS_LEVELS: Record<number, {
+    code: string;
+    display: string;
+}>;
+/**
+ * LOINC codes for GAS follow-up score observations (PCO ValueSet goal-attainment-scaling-score).
+ * Coaching notes always carry the coach's rating; a Veteran rating only arrives via FHIR data.
+ */
+export declare const GAS_FOLLOWUP_CODES: {
+    readonly practitioner: {
+        readonly code: "107333-7";
+        readonly display: "Practitioner follow-up goal attainment scaling score";
+    };
+    readonly patient: {
+        readonly code: "107334-5";
+        readonly display: "Patient follow-up goal attainment scaling score";
+    };
+};
+/** Format a GAS level for display, e.g. "+1 (Better than expected)". */
+export declare function formatGasScore(score: number): string;
 export type Patient = z.infer<typeof PatientSchema>;
 export type WbsAssessment = z.infer<typeof WbsAssessmentSchema>;
 export type Goal = z.infer<typeof GoalSchema>;
