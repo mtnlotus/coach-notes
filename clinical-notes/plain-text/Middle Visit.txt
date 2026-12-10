@@ -60,6 +60,13 @@ Long-Term S.M.A.R.T. Whole Health Goals:
         organized. They feel they can confidently incorporate this into their 
         lifestyle and routine.
 
+    Utilized Goal Attainment Scaling (GAS):
+
+      Rate current goal attainment using 5 levels: +2 (Much better than expected), +1 (Better than expected), 
+      0 (Expected outcome), -1 (Less than expected), or -2 (Much less than expected).
+
+      Current goal attainment: -1 (Less than expected)
+
 
 Short-Term S.M.A.R.T. Goals/Action Steps:
   Veteran's S.M.A.R.T. goal(s):
