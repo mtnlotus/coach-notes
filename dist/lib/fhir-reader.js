@@ -146,6 +146,8 @@ export function bundleToPhpData(bundle) {
             goal_type: goalType,
             lifecycle_status: r.lifecycleStatus ?? "active",
             start_date: r.startDate,
+            // Goal.target.dueDate; with several targets, the first that has one
+            end_date: r.target?.find((t) => t.dueDate)?.dueDate,
         });
     }
     const focusGoal = (r) => {

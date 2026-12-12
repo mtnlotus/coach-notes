@@ -57,6 +57,9 @@ interface IGoal {
     };
     subject: IReference;
     startDate?: string;
+    target?: {
+        dueDate?: string;
+    }[];
     category?: ICodeableConcept[];
 }
 type IResource = IPatient | IObservation | IGoal;

@@ -113,6 +113,8 @@ function buildGoal(goal, patientIdx, noteDate) {
         category: [{ coding: [{ system: GOAL_TYPE_SYSTEM, code: goal.goal_type }] }],
     };
     resource.startDate = goal.start_date ?? noteDate;
+    if (goal.end_date)
+        resource.target = [{ dueDate: goal.end_date }];
     return resource;
 }
 function buildReadinessObs(goal, patientIdx, goalIdx, obsDate) {

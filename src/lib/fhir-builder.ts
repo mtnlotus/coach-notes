@@ -53,6 +53,7 @@ interface IGoal {
   description: { text: string };
   subject: IReference;
   startDate?: string;
+  target?: { dueDate?: string }[];
   category?: ICodeableConcept[];
 }
 
@@ -193,6 +194,7 @@ function buildGoal(goal: Goal, patientIdx: number, noteDate?: string): IGoal {
     category: [{ coding: [{ system: GOAL_TYPE_SYSTEM, code: goal.goal_type }] }],
   };
   resource.startDate = goal.start_date ?? noteDate;
+  if (goal.end_date) resource.target = [{ dueDate: goal.end_date }];
   return resource;
 }
 

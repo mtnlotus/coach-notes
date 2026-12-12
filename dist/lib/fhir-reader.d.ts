@@ -63,6 +63,9 @@ interface BundleResource {
         text: string;
     };
     startDate?: string;
+    target?: {
+        dueDate?: string;
+    }[];
     category?: CodeableConcept[];
 }
 interface BundleEntry {
