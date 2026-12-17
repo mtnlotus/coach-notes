@@ -4,7 +4,8 @@
  */
 const GOAL_FIELDS = [
     "text", "importance", "confidence", "importance_note",
-    "confidence_note", "gas_score", "gas_patient_score", "lifecycle_status", "start_date", "end_date",
+    "confidence_note", "gas_score", "gas_patient_score", "gas_date", "gas_patient_date",
+    "lifecycle_status", "start_date", "end_date",
 ];
 /**
  * Convert a single RawNote to a PhpData object without merging.
@@ -25,6 +26,8 @@ export function rawNoteToPhpData(note) {
             confidence_note: g.confidence_note,
             gas_score: g.gas_score,
             gas_patient_score: g.gas_patient_score,
+            // A coach rating parsed from a note was recorded at that session
+            gas_date: g.gas_score != null ? (note.session_date ?? undefined) : undefined,
             lifecycle_status: g.lifecycle_status ?? "active",
             start_date: g.start_date,
         });
@@ -132,6 +135,9 @@ export function mergeNotes(parsed) {
                 if (v != null)
                     existing[field] = v;
             }
+            // The coach's GAS rating is dated by the session it was recorded in
+            if (goal.gas_score != null)
+                existing.gas_date = note.session_date ?? undefined;
             ltGoals.set(key, existing);
         }
         for (let idx = 0; idx < note.short_term_goals.length; idx++) {
@@ -160,6 +166,8 @@ export function mergeNotes(parsed) {
             confidence_note: g.confidence_note,
             gas_score: g.gas_score,
             gas_patient_score: g.gas_patient_score,
+            gas_date: g.gas_date,
+            gas_patient_date: g.gas_patient_date,
             lifecycle_status: g.lifecycle_status ?? "active",
             start_date: g.start_date,
         });

@@ -255,6 +255,8 @@ function buildGasScoreObs(
 ): IObservation | null {
   const score = rater === "practitioner" ? goal.gas_score : goal.gas_patient_score;
   if (score === undefined) return null;
+  // When the rating was recorded, if known; else the session date
+  const ratedOn = (rater === "practitioner" ? goal.gas_date : goal.gas_patient_date) ?? obsDate;
   const level = GAS_LEVELS[score];
   if (!level) return null;
   const loinc = GAS_FOLLOWUP_CODES[rater];
@@ -277,7 +279,7 @@ function buildGasScoreObs(
     subject: ref(patientIdx),
     focus: [ref(goalIdx)],
   };
-  if (obsDate) resource.effectiveDateTime = toDatetime(obsDate);
+  if (ratedOn) resource.effectiveDateTime = toDatetime(ratedOn);
   resource.valueCodeableConcept = {
     coding: [{ system: LOINC_SYSTEM, code: level.code, display: level.display }],
   };

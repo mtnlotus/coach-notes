@@ -45,6 +45,8 @@ export declare const GoalSchema: z.ZodObject<{
     confidence_note: z.ZodOptional<z.ZodString>;
     gas_score: z.ZodOptional<z.ZodNumber>;
     gas_patient_score: z.ZodOptional<z.ZodNumber>;
+    gas_date: z.ZodOptional<z.ZodString>;
+    gas_patient_date: z.ZodOptional<z.ZodString>;
     lifecycle_status: z.ZodDefault<z.ZodString>;
     start_date: z.ZodOptional<z.ZodString>;
     end_date: z.ZodOptional<z.ZodString>;
@@ -58,6 +60,8 @@ export declare const GoalSchema: z.ZodObject<{
     confidence_note?: string | undefined;
     gas_score?: number | undefined;
     gas_patient_score?: number | undefined;
+    gas_date?: string | undefined;
+    gas_patient_date?: string | undefined;
     start_date?: string | undefined;
     end_date?: string | undefined;
 }, {
@@ -69,6 +73,8 @@ export declare const GoalSchema: z.ZodObject<{
     confidence_note?: string | undefined;
     gas_score?: number | undefined;
     gas_patient_score?: number | undefined;
+    gas_date?: string | undefined;
+    gas_patient_date?: string | undefined;
     lifecycle_status?: string | undefined;
     start_date?: string | undefined;
     end_date?: string | undefined;
@@ -121,6 +127,8 @@ export declare const PhpDataSchema: z.ZodObject<{
         confidence_note: z.ZodOptional<z.ZodString>;
         gas_score: z.ZodOptional<z.ZodNumber>;
         gas_patient_score: z.ZodOptional<z.ZodNumber>;
+        gas_date: z.ZodOptional<z.ZodString>;
+        gas_patient_date: z.ZodOptional<z.ZodString>;
         lifecycle_status: z.ZodDefault<z.ZodString>;
         start_date: z.ZodOptional<z.ZodString>;
         end_date: z.ZodOptional<z.ZodString>;
@@ -134,6 +142,8 @@ export declare const PhpDataSchema: z.ZodObject<{
         confidence_note?: string | undefined;
         gas_score?: number | undefined;
         gas_patient_score?: number | undefined;
+        gas_date?: string | undefined;
+        gas_patient_date?: string | undefined;
         start_date?: string | undefined;
         end_date?: string | undefined;
     }, {
@@ -145,6 +155,8 @@ export declare const PhpDataSchema: z.ZodObject<{
         confidence_note?: string | undefined;
         gas_score?: number | undefined;
         gas_patient_score?: number | undefined;
+        gas_date?: string | undefined;
+        gas_patient_date?: string | undefined;
         lifecycle_status?: string | undefined;
         start_date?: string | undefined;
         end_date?: string | undefined;
@@ -164,6 +176,8 @@ export declare const PhpDataSchema: z.ZodObject<{
         confidence_note?: string | undefined;
         gas_score?: number | undefined;
         gas_patient_score?: number | undefined;
+        gas_date?: string | undefined;
+        gas_patient_date?: string | undefined;
         start_date?: string | undefined;
         end_date?: string | undefined;
     }[];
@@ -213,6 +227,8 @@ export declare const PhpDataSchema: z.ZodObject<{
         confidence_note?: string | undefined;
         gas_score?: number | undefined;
         gas_patient_score?: number | undefined;
+        gas_date?: string | undefined;
+        gas_patient_date?: string | undefined;
         lifecycle_status?: string | undefined;
         start_date?: string | undefined;
         end_date?: string | undefined;

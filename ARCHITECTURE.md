@@ -86,7 +86,7 @@ one resource per session rather than only the merged view.
 | Well-Being Signs (Q1–3) | `Observation` | temporary Mountain Lotus CodeSystem (see below) — one per session |
 | Long-term goal | `Goal` | `pco-gas-goal-profile` — deduplicated by text |
 | Importance/confidence rulers | `Observation` | `pco-readiness-assessment` — one per session with scores, referencing the Goal |
-| Goal Attainment Scaling (GAS) | `Observation` | `pco-gas-score-observation` — answer from LL6900-6 (+2…−2), `focus` → Goal. Coach rating from the note → `107333-7`; Veteran rating (FHIR input only) → `107334-5` |
+| Goal Attainment Scaling (GAS) | `Observation` | `pco-gas-score-observation` — answer from LL6900-6 (+2…−2), `focus` → Goal. Coach rating from the note → `107333-7`; Veteran rating (FHIR input only) → `107334-5`. Dated when the rating was recorded (`Goal.gas_date` / `gas_patient_date`) |
 | Action step(s) | `ServiceRequest` | base R4, linked via `pertainsToGoal` — one per session |
 
 Every `Observation` includes the `survey` category (`http://terminology.hl7.org/CodeSystem/observation-category`);

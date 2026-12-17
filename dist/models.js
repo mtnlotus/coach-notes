@@ -26,6 +26,8 @@ export const GoalSchema = z.object({
     confidence_note: z.string().optional(), // readiness ruler confidence rationale
     gas_score: z.number().int().min(-2).max(2).optional(), // GAS level (-2..+2) rated by coach/practitioner, most recent
     gas_patient_score: z.number().int().min(-2).max(2).optional(), // GAS level (-2..+2) rated by the Veteran, most recent (FHIR input only)
+    gas_date: z.string().optional(), // YYYY-MM-DD the coach's gas_score was recorded
+    gas_patient_date: z.string().optional(), // YYYY-MM-DD the Veteran's gas_patient_score was recorded
     lifecycle_status: z.string().default("active"), // "active" | "completed" | "cancelled"
     start_date: z.string().optional(), // YYYY-MM-DD
     end_date: z.string().optional(), // YYYY-MM-DD

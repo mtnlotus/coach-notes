@@ -142,7 +142,7 @@ Bundle following the
 | `Observation` | base R4 | WBS panel — Q1/Q2/Q3 components — one per session |
 | `Goal` | `pco-gas-goal-profile` | Long-term SMART goal — deduplicated by text |
 | `Observation` | `pco-readiness-assessment` | Importance + confidence rulers — one per session that has scores, all referencing the same Goal |
-| `Observation` | `pco-gas-score-observation` | GAS score — `valueCodeableConcept` from LOINC answer list LL6900-6, `focus` → the Goal. LOINC `107333-7` (practitioner follow-up) for the coach rating parsed from the note; LOINC `107334-5` (patient follow-up) for a Veteran rating, emitted only when one was read from FHIR input — notes never supply it |
+| `Observation` | `pco-gas-score-observation` | GAS score — `valueCodeableConcept` from LOINC answer list LL6900-6, `focus` → the Goal. LOINC `107333-7` (practitioner follow-up) for the coach rating parsed from the note; LOINC `107334-5` (patient follow-up) for a Veteran rating, emitted only when one was read from FHIR input — notes never supply it. `effectiveDateTime` is when the rating was recorded (`gas_date` / `gas_patient_date`: the note's session date, or the source Observation's date) |
 | `ServiceRequest` | base R4 | Action step(s), linked via `pertainsToGoal` — one per session |
 
 Every `Observation` carries `category` = `observation-category#survey`.
@@ -205,7 +205,7 @@ action-step `ServiceRequest`s and PCO What Matters (Circle of Health) assessment
 | My Goals (text, lifecycle status) | Yes |
 | Importance / Confidence rulers | Yes — most recent session values |
 | Readiness rationale notes | Yes |
-| Goal attainment (GAS) | Yes — most recent coach rating (`107333-7`) and Veteran rating (`107334-5`), matched by LOINC code |
+| Goal attainment (GAS) | Yes — most recent coach rating (`107333-7`) and Veteran rating (`107334-5`), matched by LOINC code, with the date each was recorded (`gas_date`, `gas_patient_date`) |
 | Action Steps with status | Yes — all sessions |
 | My Strengths & Values | No — not encoded in the bundle |
 | Next Steps / Discharge plan | No — not encoded in the bundle |

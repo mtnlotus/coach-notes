@@ -286,8 +286,14 @@ export function bundleToPhpData(bundle: FhirBundle): PhpData {
       if (!goal || level === undefined) continue;
       const rater = isPatientGas ? "patient" : "practitioner";
       if (isLatest(`${goalKey(goal)}:gas:${rater}`, when)) {
-        if (rater === "patient") goal.gas_patient_score = level;
-        else goal.gas_score = level;
+        const date = when?.slice(0, 10);
+        if (rater === "patient") {
+          goal.gas_patient_score = level;
+          goal.gas_patient_date = date;
+        } else {
+          goal.gas_score = level;
+          goal.gas_date = date;
+        }
         noteDate(when);
       }
       continue;
