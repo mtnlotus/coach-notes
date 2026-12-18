@@ -3,7 +3,8 @@
  * Mirrors _NoteParser from parse_notes.py.
  */
 
-import type { WbsAssessment, Goal } from "../models.js";
+import type { WbsAssessment, Goal, PromScore } from "../models.js";
+import { PROM_SYSTEM, promMeasureByName } from "./prom-measures.js";
 
 const MONTH_MAP: Record<string, string> = {
   january: "01", february: "02", march: "03", april: "04",
@@ -54,6 +55,11 @@ function parseNoteDate(raw: string): string | null {
 const GAS_HEADER_RE = /Utilized Goal Attain\w* Scaling|Utilized .*\(GAS\)/i;
 // "Current goal attainment: +1 (Better than expected)" — sign may be ASCII or Unicode minus.
 const GAS_VALUE_RE = /Current goal attainment:\s*([+\-\u2212\u2013]?)\s*([0-2])\b/i;
+
+// "Utilized Patient Reported Outcome Measure (PROM):"
+const PROM_HEADER_RE = /Utilized .*Outcome Measure|Utilized .*\(PROM\)/i;
+// "Current GAD-7 score: 10" — the measure name as the coach wrote it, then a number.
+const PROM_VALUE_RE = /^Current\s+(.+?)\s+score:\s*(-?\d+(?:\.\d+)?)\b/i;
 
 interface RawNote {
   source: string;
@@ -115,6 +121,28 @@ export class NoteParser {
       }
     }
     return null;
+  }
+
+  /**
+   * Find the "Current <measure> score: N" lines following a PROM header, up to the next
+   * section header. A measure in the PCO prom-target-measures value set gets its LOINC code;
+   * any other (e.g. PSS-4) keeps the name as written, uncoded.
+   */
+  private findPromScores(start: number, end: number): PromScore[] {
+    const scores: PromScore[] = [];
+    for (let i = start + 1; i < Math.min(start + 15, end); i++) {
+      const p = this.paras[i];
+      if (/^Utilized /i.test(p) || /Collaboratively identified/i.test(p)) break;
+      const m = p.match(PROM_VALUE_RE);
+      if (!m) continue;
+      const measure = promMeasureByName(m[1]);
+      scores.push({
+        ...(measure && { code: measure.code, system: PROM_SYSTEM }),
+        display: measure?.display ?? m[1].trim(),
+        value: Number(m[2]),
+      });
+    }
+    return scores;
   }
 
   private collectUntil(start: number, stopRe: RegExp | null, maxLines = 20): string {
@@ -197,7 +225,7 @@ export class NoteParser {
         if (j > 0) {
           const textParts: string[] = [];
           let k = j;
-          while (k < sectionEnd && this.paras[k] && !/Utilized (Importance|Confidence) Ruler/.test(this.paras[k]) && !GAS_HEADER_RE.test(this.paras[k])) {
+          while (k < sectionEnd && this.paras[k] && !/Utilized (Importance|Confidence) Ruler/.test(this.paras[k]) && !GAS_HEADER_RE.test(this.paras[k]) && !PROM_HEADER_RE.test(this.paras[k])) {
             textParts.push(this.paras[k]);
             k++;
           }
@@ -220,7 +248,7 @@ export class NoteParser {
         // Collect rationale note after "…confident…because:" label (include label line)
         for (let j = i + 1; j < Math.min(i + 15, sectionEnd); j++) {
           if (/confident.*because|because.*confident/i.test(this.paras[j])) {
-            const body = this.collectUntil(j + 1, /Utilized (Importance|Confidence) Ruler:|Collaboratively identified|Utilized Goal Attain/i, 10);
+            const body = this.collectUntil(j + 1, /Utilized (Importance|Confidence) Ruler:|Collaboratively identified|Utilized Goal Attain|Utilized .*Outcome Measure/i, 10);
             current.confidence_note = body ? `${this.paras[j]} ${body}` : this.paras[j];
             break;
           }
@@ -228,6 +256,9 @@ export class NoteParser {
       } else if (GAS_HEADER_RE.test(p)) {
         const val = this.findGasScore(i, sectionEnd);
         if (val !== null) current.gas_score = val;
+      } else if (PROM_HEADER_RE.test(p)) {
+        const scores = this.findPromScores(i, sectionEnd);
+        if (scores.length) current.prom_scores = scores;
       }
 
       i++;

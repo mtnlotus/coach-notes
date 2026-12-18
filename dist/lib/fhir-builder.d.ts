@@ -22,6 +22,13 @@ interface IHumanName {
 interface IMeta {
     profile?: string[];
 }
+interface IQuantity {
+    value?: number;
+    comparator?: string;
+    unit?: string;
+    system?: string;
+    code?: string;
+}
 interface IObservation_Component {
     code: ICodeableConcept;
     valueInteger?: number;
@@ -43,7 +50,9 @@ interface IObservation {
     subject: IReference;
     focus?: IReference[];
     effectiveDateTime?: string;
+    performer?: IReference[];
     valueString?: string;
+    valueQuantity?: IQuantity;
     valueCodeableConcept?: ICodeableConcept;
     component?: IObservation_Component[];
     note?: IAnnotation[];
@@ -58,6 +67,8 @@ interface IGoal {
     subject: IReference;
     startDate?: string;
     target?: {
+        measure?: ICodeableConcept;
+        detailQuantity?: IQuantity;
         dueDate?: string;
     }[];
     category?: ICodeableConcept[];

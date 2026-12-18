@@ -31,6 +31,12 @@ export declare class NoteParser {
      * Returns an integer in -2..+2, or null if absent/unparseable.
      */
     private findGasScore;
+    /**
+     * Find the "Current <measure> score: N" lines following a PROM header, up to the next
+     * section header. A measure in the PCO prom-target-measures value set gets its LOINC code;
+     * any other (e.g. PSS-4) keeps the name as written, uncoded.
+     */
+    private findPromScores;
     private collectUntil;
     private parseWbs;
     private parseMap;

@@ -3,7 +3,7 @@
  * Most-recent-wins strategy, mirroring merge_notes() from parse_notes.py.
  */
 
-import type { PhpData, Patient, WbsAssessment, Goal } from "../models.js";
+import type { PhpData, Patient, WbsAssessment, Goal, PromScore } from "../models.js";
 import type { RawNote } from "./note-parser.js";
 
 const GOAL_FIELDS = [
@@ -11,6 +11,33 @@ const GOAL_FIELDS = [
   "confidence_note", "gas_score", "gas_patient_score", "gas_date", "gas_patient_date",
   "lifecycle_status", "start_date", "end_date",
 ] as const;
+
+const promKey = (p: PromScore) => p.code ?? p.display.toLowerCase();
+
+/** PROM scores parsed from one note, dated by that note's session. */
+function datedPromScores(scores: PromScore[] | undefined, date: string | null): PromScore[] | undefined {
+  if (!scores?.length) return undefined;
+  return scores.map((p) => ({ ...p, date: p.date ?? date ?? undefined }));
+}
+
+/**
+ * Most-recent-wins per measure: a later note's score becomes the current value, and the
+ * first score recorded for that measure is kept as the baseline.
+ */
+function mergePromScores(prior: PromScore[] | undefined, later: PromScore[] | undefined): PromScore[] | undefined {
+  if (!later?.length) return prior;
+  const merged = new Map((prior ?? []).map((p) => [promKey(p), p]));
+  for (const p of later) {
+    const prev = merged.get(promKey(p));
+    merged.set(promKey(p), prev ? {
+      ...prev,
+      ...p,
+      baseline_value: prev.baseline_value ?? prev.value,
+      baseline_date: prev.baseline_value !== undefined ? prev.baseline_date : prev.date,
+    } : p);
+  }
+  return [...merged.values()];
+}
 
 /**
  * Convert a single RawNote to a PhpData object without merging.
@@ -34,6 +61,7 @@ export function rawNoteToPhpData(note: RawNote): PhpData {
       gas_patient_score: g.gas_patient_score,
       // A coach rating parsed from a note was recorded at that session
       gas_date: g.gas_score != null ? (note.session_date ?? undefined) : undefined,
+      prom_scores: datedPromScores(g.prom_scores, note.session_date),
       lifecycle_status: (g.lifecycle_status as string | undefined) ?? "active",
       start_date: g.start_date,
     });
@@ -139,6 +167,7 @@ export function mergeNotes(parsed: RawNote[]): PhpData {
       }
       // The coach's GAS rating is dated by the session it was recorded in
       if (goal.gas_score != null) existing.gas_date = note.session_date ?? undefined;
+      existing.prom_scores = mergePromScores(existing.prom_scores, datedPromScores(goal.prom_scores, note.session_date));
       ltGoals.set(key, existing);
     }
 
@@ -170,6 +199,7 @@ export function mergeNotes(parsed: RawNote[]): PhpData {
       gas_patient_score: g.gas_patient_score,
       gas_date: g.gas_date,
       gas_patient_date: g.gas_patient_date,
+      prom_scores: g.prom_scores,
       lifecycle_status: g.lifecycle_status ?? "active",
       start_date: g.start_date,
     });

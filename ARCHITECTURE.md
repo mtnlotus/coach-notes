@@ -64,6 +64,8 @@ by session date (then session number) and applies:
 
 - **Scalar fields** (WBS scores, importance/confidence rulers, GAS score, discharge plan) — the latest
   session's value replaces all earlier ones.
+- **PROM scores** — per measure, the latest session's score replaces earlier ones, and the first
+  score recorded for that measure is kept as its baseline.
 - **Long-term goals** — deduplicated by goal text. A goal stated in the initial visit and
   repeated verbatim in a later visit is one `Goal`, not two.
 - **Action steps** — matched by position within a goal and updated with the latest status
@@ -87,6 +89,7 @@ one resource per session rather than only the merged view.
 | Long-term goal | `Goal` | `pco-gas-goal-profile` — deduplicated by text |
 | Importance/confidence rulers | `Observation` | `pco-readiness-assessment` — one per session with scores, referencing the Goal |
 | Goal Attainment Scaling (GAS) | `Observation` | `pco-gas-score-observation` — answer from LL6900-6 (+2…−2), `focus` → Goal. Coach rating from the note → `107333-7`; Veteran rating (FHIR input only) → `107334-5`. Dated when the rating was recorded (`Goal.gas_date` / `gas_patient_date`) |
+| PROM outcome measures | `Goal` + `Observation` | Goal also claims `pco-prom-goal-profile` with a `target.measure` per measure; each score is a `pco-prom-score-observation` coded from the PCO `prom-target-measures` value set (`src/lib/prom-measures.ts`), `focus` → Goal, one per measure per session |
 | Action step(s) | `ServiceRequest` | base R4, linked via `pertainsToGoal` — one per session |
 
 Every `Observation` includes the `survey` category (`http://terminology.hl7.org/CodeSystem/observation-category`);
@@ -108,6 +111,12 @@ Bundle someone already has (e.g. fetched from an EHR via `DocumentReference`), w
 "Strengths & Values" or the discharge plan (there was no PCO-IG-appropriate place to put them),
 so a PDF generated this way omits those sections. See the coverage table in
 [SKILLS.md](SKILLS.md#generate-pdf-from-fhir) for exactly what survives the round trip.
+
+The reader also picks up the Veteran's own GAS rating (`gas_patient_score`), which notes never
+supply, and PROM outcome measures (`Goal.prom_scores`) from other systems as well as our own
+bundles. PROM scores come from PCO `pco-prom-score-observation` Observations, or from
+Observations whose code matches one of the goal's `target.measure` codes. Each measure keeps
+its latest score, its earliest score as the baseline, and the goal's target.
 
 ## Known gaps
 

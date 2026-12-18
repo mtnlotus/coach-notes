@@ -36,6 +36,40 @@ export declare const WbsAssessmentSchema: z.ZodObject<{
     average?: number | undefined;
 }>;
 export declare const MapSchema: z.ZodString;
+export declare const PromScoreSchema: z.ZodObject<{
+    code: z.ZodOptional<z.ZodString>;
+    system: z.ZodOptional<z.ZodString>;
+    display: z.ZodString;
+    value: z.ZodNumber;
+    unit: z.ZodOptional<z.ZodString>;
+    date: z.ZodOptional<z.ZodString>;
+    baseline_value: z.ZodOptional<z.ZodNumber>;
+    baseline_date: z.ZodOptional<z.ZodString>;
+    target_value: z.ZodOptional<z.ZodNumber>;
+    target_comparator: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    value: number;
+    display: string;
+    code?: string | undefined;
+    date?: string | undefined;
+    system?: string | undefined;
+    unit?: string | undefined;
+    baseline_value?: number | undefined;
+    baseline_date?: string | undefined;
+    target_value?: number | undefined;
+    target_comparator?: string | undefined;
+}, {
+    value: number;
+    display: string;
+    code?: string | undefined;
+    date?: string | undefined;
+    system?: string | undefined;
+    unit?: string | undefined;
+    baseline_value?: number | undefined;
+    baseline_date?: string | undefined;
+    target_value?: number | undefined;
+    target_comparator?: string | undefined;
+}>;
 export declare const GoalSchema: z.ZodObject<{
     text: z.ZodString;
     goal_type: z.ZodDefault<z.ZodEnum<["long-term", "short-term"]>>;
@@ -50,6 +84,40 @@ export declare const GoalSchema: z.ZodObject<{
     lifecycle_status: z.ZodDefault<z.ZodString>;
     start_date: z.ZodOptional<z.ZodString>;
     end_date: z.ZodOptional<z.ZodString>;
+    prom_scores: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        code: z.ZodOptional<z.ZodString>;
+        system: z.ZodOptional<z.ZodString>;
+        display: z.ZodString;
+        value: z.ZodNumber;
+        unit: z.ZodOptional<z.ZodString>;
+        date: z.ZodOptional<z.ZodString>;
+        baseline_value: z.ZodOptional<z.ZodNumber>;
+        baseline_date: z.ZodOptional<z.ZodString>;
+        target_value: z.ZodOptional<z.ZodNumber>;
+        target_comparator: z.ZodOptional<z.ZodString>;
+    }, "strip", z.ZodTypeAny, {
+        value: number;
+        display: string;
+        code?: string | undefined;
+        date?: string | undefined;
+        system?: string | undefined;
+        unit?: string | undefined;
+        baseline_value?: number | undefined;
+        baseline_date?: string | undefined;
+        target_value?: number | undefined;
+        target_comparator?: string | undefined;
+    }, {
+        value: number;
+        display: string;
+        code?: string | undefined;
+        date?: string | undefined;
+        system?: string | undefined;
+        unit?: string | undefined;
+        baseline_value?: number | undefined;
+        baseline_date?: string | undefined;
+        target_value?: number | undefined;
+        target_comparator?: string | undefined;
+    }>, "many">>;
 }, "strip", z.ZodTypeAny, {
     text: string;
     goal_type: "long-term" | "short-term";
@@ -64,6 +132,18 @@ export declare const GoalSchema: z.ZodObject<{
     gas_patient_date?: string | undefined;
     start_date?: string | undefined;
     end_date?: string | undefined;
+    prom_scores?: {
+        value: number;
+        display: string;
+        code?: string | undefined;
+        date?: string | undefined;
+        system?: string | undefined;
+        unit?: string | undefined;
+        baseline_value?: number | undefined;
+        baseline_date?: string | undefined;
+        target_value?: number | undefined;
+        target_comparator?: string | undefined;
+    }[] | undefined;
 }, {
     text: string;
     goal_type?: "long-term" | "short-term" | undefined;
@@ -78,6 +158,18 @@ export declare const GoalSchema: z.ZodObject<{
     lifecycle_status?: string | undefined;
     start_date?: string | undefined;
     end_date?: string | undefined;
+    prom_scores?: {
+        value: number;
+        display: string;
+        code?: string | undefined;
+        date?: string | undefined;
+        system?: string | undefined;
+        unit?: string | undefined;
+        baseline_value?: number | undefined;
+        baseline_date?: string | undefined;
+        target_value?: number | undefined;
+        target_comparator?: string | undefined;
+    }[] | undefined;
 }>;
 export declare const PhpDataSchema: z.ZodObject<{
     patient: z.ZodOptional<z.ZodObject<{
@@ -132,6 +224,40 @@ export declare const PhpDataSchema: z.ZodObject<{
         lifecycle_status: z.ZodDefault<z.ZodString>;
         start_date: z.ZodOptional<z.ZodString>;
         end_date: z.ZodOptional<z.ZodString>;
+        prom_scores: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            code: z.ZodOptional<z.ZodString>;
+            system: z.ZodOptional<z.ZodString>;
+            display: z.ZodString;
+            value: z.ZodNumber;
+            unit: z.ZodOptional<z.ZodString>;
+            date: z.ZodOptional<z.ZodString>;
+            baseline_value: z.ZodOptional<z.ZodNumber>;
+            baseline_date: z.ZodOptional<z.ZodString>;
+            target_value: z.ZodOptional<z.ZodNumber>;
+            target_comparator: z.ZodOptional<z.ZodString>;
+        }, "strip", z.ZodTypeAny, {
+            value: number;
+            display: string;
+            code?: string | undefined;
+            date?: string | undefined;
+            system?: string | undefined;
+            unit?: string | undefined;
+            baseline_value?: number | undefined;
+            baseline_date?: string | undefined;
+            target_value?: number | undefined;
+            target_comparator?: string | undefined;
+        }, {
+            value: number;
+            display: string;
+            code?: string | undefined;
+            date?: string | undefined;
+            system?: string | undefined;
+            unit?: string | undefined;
+            baseline_value?: number | undefined;
+            baseline_date?: string | undefined;
+            target_value?: number | undefined;
+            target_comparator?: string | undefined;
+        }>, "many">>;
     }, "strip", z.ZodTypeAny, {
         text: string;
         goal_type: "long-term" | "short-term";
@@ -146,6 +272,18 @@ export declare const PhpDataSchema: z.ZodObject<{
         gas_patient_date?: string | undefined;
         start_date?: string | undefined;
         end_date?: string | undefined;
+        prom_scores?: {
+            value: number;
+            display: string;
+            code?: string | undefined;
+            date?: string | undefined;
+            system?: string | undefined;
+            unit?: string | undefined;
+            baseline_value?: number | undefined;
+            baseline_date?: string | undefined;
+            target_value?: number | undefined;
+            target_comparator?: string | undefined;
+        }[] | undefined;
     }, {
         text: string;
         goal_type?: "long-term" | "short-term" | undefined;
@@ -160,6 +298,18 @@ export declare const PhpDataSchema: z.ZodObject<{
         lifecycle_status?: string | undefined;
         start_date?: string | undefined;
         end_date?: string | undefined;
+        prom_scores?: {
+            value: number;
+            display: string;
+            code?: string | undefined;
+            date?: string | undefined;
+            system?: string | undefined;
+            unit?: string | undefined;
+            baseline_value?: number | undefined;
+            baseline_date?: string | undefined;
+            target_value?: number | undefined;
+            target_comparator?: string | undefined;
+        }[] | undefined;
     }>, "many">>;
     is_final_session: z.ZodDefault<z.ZodBoolean>;
     discharge_plan: z.ZodOptional<z.ZodString>;
@@ -180,6 +330,18 @@ export declare const PhpDataSchema: z.ZodObject<{
         gas_patient_date?: string | undefined;
         start_date?: string | undefined;
         end_date?: string | undefined;
+        prom_scores?: {
+            value: number;
+            display: string;
+            code?: string | undefined;
+            date?: string | undefined;
+            system?: string | undefined;
+            unit?: string | undefined;
+            baseline_value?: number | undefined;
+            baseline_date?: string | undefined;
+            target_value?: number | undefined;
+            target_comparator?: string | undefined;
+        }[] | undefined;
     }[];
     is_final_session: boolean;
     map?: string | undefined;
@@ -232,6 +394,18 @@ export declare const PhpDataSchema: z.ZodObject<{
         lifecycle_status?: string | undefined;
         start_date?: string | undefined;
         end_date?: string | undefined;
+        prom_scores?: {
+            value: number;
+            display: string;
+            code?: string | undefined;
+            date?: string | undefined;
+            system?: string | undefined;
+            unit?: string | undefined;
+            baseline_value?: number | undefined;
+            baseline_date?: string | undefined;
+            target_value?: number | undefined;
+            target_comparator?: string | undefined;
+        }[] | undefined;
     }[] | undefined;
     is_final_session?: boolean | undefined;
     discharge_plan?: string | undefined;
@@ -263,4 +437,5 @@ export declare function formatGasScore(score: number): string;
 export type Patient = z.infer<typeof PatientSchema>;
 export type WbsAssessment = z.infer<typeof WbsAssessmentSchema>;
 export type Goal = z.infer<typeof GoalSchema>;
+export type PromScore = z.infer<typeof PromScoreSchema>;
 export type PhpData = z.infer<typeof PhpDataSchema>;

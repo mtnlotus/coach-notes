@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import PDFDocument from "pdfkit";
 import { formatGasScore, type PhpData, type Goal } from "../models.js";
+import { promShortName } from "./prom-measures.js";
 
 // ---------------------------------------------------------------------------
 // Unit conversion
@@ -498,6 +499,24 @@ export class PHPReport {
       }
       if (goal.gas_patient_score !== undefined) {
         this._body(`Veteran rating: ${formatGasScore(goal.gas_patient_score)}`, "regular", 8.5, INDENT, DARK_TEXT, mm(0.5));
+      }
+      this.ln(mm(2));
+    }
+
+    // PROM scores — another measure of the goal, one line per measure, e.g.
+    // "GAD-7 score: 10 (baseline 15; target < 10)"
+    if (goal.prom_scores?.length) {
+      this.ln(mm(1));
+      this._body("Patient-Reported Outcome Measures (PROM)", "bold", 9, INDENT, VA_NAVY, mm(0.5));
+      for (const p of goal.prom_scores) {
+        const context = [
+          p.baseline_value !== undefined ? `baseline ${p.baseline_value}` : undefined,
+          p.target_value !== undefined
+            ? `target ${p.target_comparator ? `${p.target_comparator} ` : ""}${p.target_value}`
+            : undefined,
+        ].filter(Boolean);
+        const line = `${promShortName(p)} score: ${p.value}${context.length ? ` (${context.join("; ")})` : ""}`;
+        this._body(line, "regular", 8.5, INDENT, DARK_TEXT, mm(0.5));
       }
       this.ln(mm(2));
     }

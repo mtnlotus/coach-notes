@@ -14,6 +14,9 @@ const PCO_READINESS_SYSTEM = "http://hl7.org/fhir/us/pco/CodeSystem/readiness-as
 const PCO_GAS_GOAL_PROFILE = "http://hl7.org/fhir/us/pco/StructureDefinition/pco-gas-goal-profile";
 const PCO_READINESS_PROFILE = "http://hl7.org/fhir/us/pco/StructureDefinition/pco-readiness-assessment";
 const PCO_GAS_SCORE_PROFILE = "http://hl7.org/fhir/us/pco/StructureDefinition/pco-gas-score-observation";
+const PCO_PROM_GOAL_PROFILE = "http://hl7.org/fhir/us/pco/StructureDefinition/pco-prom-goal-profile";
+const PCO_PROM_SCORE_PROFILE = "http://hl7.org/fhir/us/pco/StructureDefinition/pco-prom-score-observation";
+const UCUM_SYSTEM = "http://unitsofmeasure.org";
 const LOINC_SYSTEM = "http://loinc.org";
 const OBSERVATION_CATEGORY_SYSTEM = "http://terminology.hl7.org/CodeSystem/observation-category";
 // Every Observation in the bundle carries the survey category (assessment/questionnaire-derived).
@@ -103,18 +106,45 @@ function buildWbsObs(php, patientIdx, obsDate) {
         resource.component = components;
     return resource;
 }
-function buildGoal(goal, patientIdx, noteDate) {
+/** A PROM measure as a CodeableConcept: LOINC when in the PCO value set, else text only. */
+function promMeasureCode(p) {
+    return p.code
+        ? { coding: [{ system: p.system ?? LOINC_SYSTEM, code: p.code, display: p.display }] }
+        : { text: p.display };
+}
+const promMeasureKey = (p) => p.code ?? p.display.toLowerCase();
+/**
+ * PCO goal. A goal measured by PROMs also claims `pco-prom-goal-profile` and gets one
+ * Goal.target per measure (with the target score when known); end_date is every target's dueDate.
+ */
+function buildGoal(goal, patientIdx, noteDate, promMeasures = goal.prom_scores ?? []) {
     const resource = {
         resourceType: "Goal",
-        meta: { profile: [PCO_GAS_GOAL_PROFILE] },
+        meta: { profile: promMeasures.length ? [PCO_GAS_GOAL_PROFILE, PCO_PROM_GOAL_PROFILE] : [PCO_GAS_GOAL_PROFILE] },
         lifecycleStatus: goal.lifecycle_status,
         description: { text: goal.text },
         subject: ref(patientIdx),
         category: [{ coding: [{ system: GOAL_TYPE_SYSTEM, code: goal.goal_type }] }],
     };
     resource.startDate = goal.start_date ?? noteDate;
-    if (goal.end_date)
+    if (promMeasures.length) {
+        resource.target = promMeasures.map((p) => ({
+            measure: promMeasureCode(p),
+            ...(p.target_value !== undefined && {
+                detailQuantity: {
+                    value: p.target_value,
+                    ...(p.target_comparator && { comparator: p.target_comparator }),
+                    unit: p.unit ?? "score",
+                    system: UCUM_SYSTEM,
+                    code: "1",
+                },
+            }),
+            ...(goal.end_date && { dueDate: goal.end_date }),
+        }));
+    }
+    else if (goal.end_date) {
         resource.target = [{ dueDate: goal.end_date }];
+    }
     return resource;
 }
 function buildReadinessObs(goal, patientIdx, goalIdx, obsDate) {
@@ -196,6 +226,38 @@ function buildGasScoreObs(goal, rater, patientIdx, goalIdx, obsDate) {
     };
     return resource;
 }
+/**
+ * PCO `pco-prom-score-observation` — one PROM score (e.g. GAD-7 total score), patient-reported,
+ * focused on the goal it measures.
+ */
+function buildPromScoreObs(measure, value, date, patientIdx, goalIdx) {
+    const resource = {
+        resourceType: "Observation",
+        meta: { profile: [PCO_PROM_SCORE_PROFILE] },
+        status: "final",
+        category: [SURVEY_CATEGORY],
+        code: promMeasureCode(measure),
+        subject: ref(patientIdx),
+        focus: [ref(goalIdx)],
+        performer: [ref(patientIdx)],
+    };
+    if (date)
+        resource.effectiveDateTime = toDatetime(date);
+    resource.valueQuantity = { value, unit: measure.unit ?? "score", system: UCUM_SYSTEM, code: "1" };
+    return resource;
+}
+/**
+ * PROM score observations for a goal: per measure, the baseline score (when one is recorded)
+ * and then the current score, each dated when recorded, else the session date.
+ */
+function buildPromScoreObservations(goal, patientIdx, goalIdx, obsDate) {
+    return (goal.prom_scores ?? []).flatMap((p) => [
+        ...(p.baseline_value !== undefined
+            ? [buildPromScoreObs(p, p.baseline_value, p.baseline_date, patientIdx, goalIdx)]
+            : []),
+        buildPromScoreObs(p, p.value, p.date ?? obsDate, patientIdx, goalIdx),
+    ]);
+}
 /** All GAS score observations (coach, then Veteran) for a goal in one session. */
 function buildGasScoreObservations(goal, patientIdx, goalIdx, obsDate) {
     return ["practitioner", "patient"]
@@ -230,6 +292,8 @@ export function buildBundle(php, sessionDate) {
             add(readiness);
         for (const gas of buildGasScoreObservations(goal, patientIdx, goalIdx, sessionDate))
             add(gas);
+        for (const prom of buildPromScoreObservations(goal, patientIdx, goalIdx, sessionDate))
+            add(prom);
     }
     return { resourceType: "Bundle", type: "collection", entry: entries };
 }
@@ -247,6 +311,19 @@ export function buildBundleFromNotes(notes, sessionDate) {
     let seenMapKey = null;
     // Maps goal text fingerprint → the index of its Goal resource in the bundle
     const seenGoalKeys = new Map();
+    // The Goal resource is emitted on first occurrence, but a PROM may first be used in a later
+    // session: collect every measure used for each goal across all notes for its targets.
+    const promMeasuresByGoal = new Map();
+    for (const note of notes) {
+        for (const goal of note.goals) {
+            for (const p of goal.prom_scores ?? []) {
+                const byKey = promMeasuresByGoal.get(goal.text.slice(0, 60)) ?? new Map();
+                promMeasuresByGoal.set(goal.text.slice(0, 60), byKey);
+                if (!byKey.has(promMeasureKey(p)))
+                    byKey.set(promMeasureKey(p), p);
+            }
+        }
+    }
     for (const note of notes) {
         // Prefer session_date parsed from the note, then WBS session_date, then CLI date
         const noteDate = note.session_date ?? note.wbs?.session_date ?? sessionDate;
@@ -268,13 +345,16 @@ export function buildBundleFromNotes(notes, sessionDate) {
             const existingGoalIdx = seenGoalKeys.get(goalKey);
             if (existingGoalIdx === undefined) {
                 // New goal: emit Goal + readiness
-                const goalIdx = add(buildGoal(goal, patientIdx, noteDate));
+                const measures = [...(promMeasuresByGoal.get(goalKey)?.values() ?? [])];
+                const goalIdx = add(buildGoal(goal, patientIdx, noteDate, measures));
                 seenGoalKeys.set(goalKey, goalIdx);
                 const readiness = buildReadinessObs(goal, patientIdx, goalIdx, noteDate);
                 if (readiness)
                     add(readiness);
                 for (const gas of buildGasScoreObservations(goal, patientIdx, goalIdx, noteDate))
                     add(gas);
+                for (const prom of buildPromScoreObservations(goal, patientIdx, goalIdx, noteDate))
+                    add(prom);
             }
             else {
                 // Existing goal: emit updated readiness referencing the original Goal resource
@@ -284,6 +364,8 @@ export function buildBundleFromNotes(notes, sessionDate) {
                 // GAS scores — one per rater per session, focused on the original Goal
                 for (const gas of buildGasScoreObservations(goal, patientIdx, existingGoalIdx, noteDate))
                     add(gas);
+                for (const prom of buildPromScoreObservations(goal, patientIdx, existingGoalIdx, noteDate))
+                    add(prom);
             }
         }
     }

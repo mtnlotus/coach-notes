@@ -22,6 +22,8 @@ interface CodeableConcept {
 }
 interface Quantity {
     value?: number;
+    unit?: string;
+    comparator?: string;
 }
 interface Component {
     code: CodeableConcept;
@@ -38,6 +40,11 @@ interface HumanName {
 interface Reference {
     reference?: string;
     display?: string;
+}
+interface GoalTarget {
+    measure?: CodeableConcept;
+    detailQuantity?: Quantity;
+    dueDate?: string;
 }
 interface BundleResource {
     resourceType: string;
@@ -63,9 +70,7 @@ interface BundleResource {
         text: string;
     };
     startDate?: string;
-    target?: {
-        dueDate?: string;
-    }[];
+    target?: GoalTarget[];
     category?: CodeableConcept[];
 }
 interface BundleEntry {

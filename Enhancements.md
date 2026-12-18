@@ -23,3 +23,4 @@
 6. Make the FHIR parser work with data from other systems; test FHIR parsing and the generated PDF with `clinical-notes/fhir/MyLotusData_JohnDoe.json` (de-identified), which includes patient-rated GAS scores.
 7. Show lifecycle status badges for long-term goals too.
 8. Fix the PDF footer page number (always showed "Page 1"). For lifecycle status 'cancelled', label the badge "Cancelled" instead of "Not Met".
+9. Parse PROM scores from the long-term goal section of the plain-text notes ("Utilized Patient Reported Outcome Measure (PROM):" … "Current GAD-7 score: 10"), show them in the PDF, and export them as PCO `pco-prom-score-observation` Observations. Code each measure from the PCO `prom-target-measures` value set (LOINC) when it matches; show a short human-readable name (GAD-7, PHQ-9, PROMIS Anxiety, PROMIS-10 Global Health, GMH).

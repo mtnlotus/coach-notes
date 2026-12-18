@@ -67,6 +67,12 @@ Long-Term S.M.A.R.T. Whole Health Goals:
 
       Current goal attainment: -1 (Less than expected)
 
+    Utilized Patient Reported Outcome Measure (PROM):
+
+      Rate current goal outcome score using a PROM, e.g. GAD-7, PHQ-9, PSS-4, etc.
+
+      Current GAD-7 score: 15
+
 
 Short-Term S.M.A.R.T. Goals/Action Steps:
   Veteran's S.M.A.R.T. goal(s):

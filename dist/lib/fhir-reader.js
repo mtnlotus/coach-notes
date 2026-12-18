@@ -11,6 +11,7 @@
  * discharge_plan, is_final_session) will be absent from the PDF.
  */
 import { GAS_FOLLOWUP_CODES, GAS_LEVELS } from "../models.js";
+import { promMeasureByCode } from "./prom-measures.js";
 // ---------------------------------------------------------------------------
 // Constants (mirrors fhir-builder.ts)
 // ---------------------------------------------------------------------------
@@ -20,6 +21,7 @@ const WBS_SYSTEM = "http://mtnlotus.com/fhir/whole-health-cards/CodeSystem/well-
 const WBS_PANEL_CODE = "well-being-signs";
 const PCO_READINESS_PROFILE = "http://hl7.org/fhir/us/pco/StructureDefinition/pco-readiness-assessment";
 const PCO_READINESS_SYSTEM = "http://hl7.org/fhir/us/pco/CodeSystem/readiness-assessment-concepts-temporary";
+const PCO_PROM_PROFILE = "http://hl7.org/fhir/us/pco/StructureDefinition/pco-prom-score-observation";
 const LOINC_SYSTEM = "http://loinc.org";
 const GOAL_TYPE_SYSTEM = "http://mtnlotus.com/fhir/whole-health-cards/CodeSystem/goal-type";
 // Mountain Lotus WellBeing app: "Why Statement" panel whose hasMember carries the statement text.
@@ -98,6 +100,11 @@ function gasLevel(cc) {
     }
     return undefined;
 }
+/** "GAD-7 total score [Reported.PHQ]" → "GAD-7 total score": drop LOINC's trailing method/property bracket. */
+const measureName = (cc) => {
+    const name = cc?.text ?? cc?.coding?.find((c) => c.display)?.display;
+    return name?.replace(/\s*\[[^\]]*\]\s*$/, "").trim() || cc?.coding?.[0]?.code;
+};
 const hasCoding = (cc, system, code) => cc?.coding?.some((c) => c.system === system && c.code === code) ?? false;
 // ---------------------------------------------------------------------------
 // Bundle → PhpData
@@ -159,6 +166,17 @@ export function bundleToPhpData(bundle) {
         return undefined;
     };
     const goalKey = (g) => String(goals.indexOf(g));
+    // PROM scores per goal and measure, collected in pass 2 and summarized after it
+    const goalTargets = new Map();
+    for (const entry of entries) {
+        if (entry.resource.resourceType !== "Goal")
+            continue;
+        const idx = entryKeys(entry).map((k) => goalIdxByRef.get(k)).find((i) => i !== undefined);
+        if (idx !== undefined)
+            goalTargets.set(goals[idx], entry.resource.target ?? []);
+    }
+    const targetFor = (goal, code) => goalTargets.get(goal)?.find((t) => t.measure?.coding?.some((m) => m.code && hasCoding(code, m.system ?? "", m.code)));
+    const promReadings = new Map();
     // Pass 2 — Patient, Observations
     for (const entry of entries) {
         const r = entry.resource;
@@ -248,6 +266,25 @@ export function bundleToPhpData(bundle) {
             }
             continue;
         }
+        // --- PROM score: a PCO PROM score Observation, or any Observation about a goal whose code
+        //     matches one of that goal's target measures. Every score is kept; the latest, the
+        //     earliest (baseline) and the goal's target are summarized after this pass.
+        {
+            const goal = focusGoal(r);
+            const isProm = r.meta?.profile?.includes(PCO_PROM_PROFILE) || (goal && targetFor(goal, code));
+            const value = numericValue(r);
+            if (isProm && goal && value !== undefined) {
+                const c = code?.coding?.find((x) => x.code);
+                const key = c ? `${c.system ?? ""}|${c.code}` : (code?.text ?? "");
+                const byMeasure = promReadings.get(goal) ?? new Map();
+                promReadings.set(goal, byMeasure);
+                const m = byMeasure.get(key) ?? { code, readings: [] };
+                byMeasure.set(key, m);
+                m.readings.push({ value, unit: r.valueQuantity?.unit, when, order: m.readings.length });
+                noteDate(when);
+                continue;
+            }
+        }
         // --- MAP / What Matters Most (our builder)
         if (hasCoding(code, SNOMED_SYSTEM, WHAT_MATTERS_CODE)) {
             if (r.valueString && isLatest("map", when)) {
@@ -295,6 +332,33 @@ export function bundleToPhpData(bundle) {
             wbs = wbsObj;
             noteDate(when);
         }
+    }
+    // Summarize PROM readings: latest score, earliest score as baseline, and the goal's target
+    for (const [goal, byMeasure] of promReadings) {
+        const scores = [];
+        for (const { code, readings } of byMeasure.values()) {
+            const chrono = readings.slice().sort((x, y) => timeOf(x.when) - timeOf(y.when) || x.order - y.order);
+            const latestReading = chrono[chrono.length - 1];
+            const first = chrono[0];
+            const coding = code?.coding?.find((c) => c.code);
+            const target = targetFor(goal, code);
+            scores.push({
+                code: coding?.code,
+                system: coding?.system,
+                display: promMeasureByCode(coding?.code)?.display
+                    ?? measureName(code) ?? measureName(target?.measure) ?? "Outcome measure",
+                value: latestReading.value,
+                unit: latestReading.unit,
+                date: latestReading.when?.slice(0, 10),
+                ...(chrono.length > 1 && {
+                    baseline_value: first.value,
+                    baseline_date: first.when?.slice(0, 10),
+                }),
+                target_value: target?.detailQuantity?.value,
+                target_comparator: target?.detailQuantity?.comparator,
+            });
+        }
+        goal.prom_scores = scores;
     }
     return {
         patient,

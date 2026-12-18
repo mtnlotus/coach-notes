@@ -17,6 +17,19 @@ export const WbsAssessmentSchema = z.object({
 });
 // MAP (Mission, Aspiration, Purpose) — full text, may contain line breaks
 export const MapSchema = z.string();
+// PCO PROM score for a goal: one per outcome measure (e.g. LOINC 70274-6 GAD-7 total score)
+export const PromScoreSchema = z.object({
+    code: z.string().optional(), // measure code, e.g. "70274-6"
+    system: z.string().optional(), // measure code system, e.g. "http://loinc.org"
+    display: z.string(), // measure name
+    value: z.number(), // most recent score
+    unit: z.string().optional(), // e.g. "score"
+    date: z.string().optional(), // YYYY-MM-DD the most recent score was recorded
+    baseline_value: z.number().optional(), // earliest score, when there is more than one
+    baseline_date: z.string().optional(), // YYYY-MM-DD of the baseline score
+    target_value: z.number().optional(), // Goal.target.detailQuantity.value for this measure
+    target_comparator: z.string().optional(), // Goal.target.detailQuantity.comparator: "<" | "<=" | ">=" | ">"
+});
 export const GoalSchema = z.object({
     text: z.string(),
     goal_type: z.enum(["long-term", "short-term"]).default("long-term"),
@@ -31,6 +44,7 @@ export const GoalSchema = z.object({
     lifecycle_status: z.string().default("active"), // "active" | "completed" | "cancelled"
     start_date: z.string().optional(), // YYYY-MM-DD
     end_date: z.string().optional(), // YYYY-MM-DD
+    prom_scores: z.array(PromScoreSchema).optional(), // PROM outcome measures (FHIR input only)
 });
 export const PhpDataSchema = z.object({
     patient: PatientSchema.optional(),

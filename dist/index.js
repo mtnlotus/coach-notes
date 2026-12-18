@@ -3,3 +3,4 @@ export { buildBundle, buildBundleFromNotes, toDatetime } from "./lib/fhir-builde
 export { bundleToPhpData } from "./lib/fhir-reader.js";
 export { NoteParser } from "./lib/note-parser.js";
 export { rawNoteToPhpData, sortNotes, mergeNotes } from "./lib/note-merger.js";
+export { PROM_MEASURES, PROM_SYSTEM, PROM_VALUE_SET, promMeasureByCode, promMeasureByName, promShortName, } from "./lib/prom-measures.js";
